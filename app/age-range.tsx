@@ -1,0 +1,3 @@
+'use client';
+import {Slider} from '@/components/ui/slider';
+export function AgeRange({value,onChange,disabled=false}:{value:[number,number];onChange:(value:[number,number])=>void;disabled?:boolean}){return <div className="age-range-control"><div className="age-range-heading"><span id="age-range-label">Age range</span><output aria-live="polite">{value[0]}–{value[1]}</output></div><Slider aria-labelledby="age-range-label" min={18} max={100} step={1} minStepsBetweenThumbs={0} value={value} onValueChange={v=>onChange([v[0],v[1]])} disabled={disabled}/><div className="age-range-bounds"><span>18</span><span>100</span></div></div>}

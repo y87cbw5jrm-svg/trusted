@@ -1,0 +1,7 @@
+'use client';
+import {Suspense,useState} from 'react';
+import {useWorkspace} from '@/lib/use-workspace';
+import {introductions,visibleMatches,hasUnread} from '@/lib/domain';
+import {ProductShell,ErrorNotice,LoadingState} from '../product-shell';
+import {ExampleFlow} from './example-flow';
+function Example(){const [choosing,setChoosing]=useState(false);const {state:s,error,busy,auth,act,refresh,setError}=useWorkspace();async function choose(persona:string,id:string){if(choosing)return;setChoosing(true);try{const opened=await fetch('/api/circle/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({persona})});const circle=await opened.json();if(!opened.ok)throw Error(circle.error);const res=await fetch('/api/circle',{method:'POST',headers:{'Content-Type':'application/json','X-Circle-Context':circle.context},body:JSON.stringify({type:'vote',id,yes:true,note:'An introduction from the two-sided example.'})});const data=await res.json();if(!res.ok)throw Error(data.error);await refresh()}catch(e){setError((e as Error).message)}finally{setChoosing(false)}}return <ProductShell title="Example match" introductionsWaiting={!!s&&introductions(s).length>0} unread={!!s&&visibleMatches(s).some(id=>hasUnread(s,id))}>{s?<><ErrorNotice message={error}/><ExampleFlow state={s} busy={busy||choosing} act={act} choose={choose}/></>:<LoadingState error={error} auth={auth} retry={refresh}/>}</ProductShell>};export default function Page(){return <Suspense><Example/></Suspense>}
