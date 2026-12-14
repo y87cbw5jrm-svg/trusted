@@ -1,17 +1,27 @@
-# Trusted
+<h1 align="center">
+  <a href="https://trusted-circle.vanawesome.chatgpt.site/member">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/trusted-wordmark-dark.svg">
+      <img src="public/images/trusted-wordmark.png" width="260" alt="Trusted">
+    </picture>
+  </a>
+</h1>
 
-<a href="https://trusted-circle.vanawesome.chatgpt.site/"><img src="public/images/trusted-logo.jpeg" align="right" width="232" alt="Trusted"></a>
-
-[Open Trusted](https://trusted-circle.vanawesome.chatgpt.site/) · [Circle email setup](docs/circle-email-setup.md) · [Test coverage](docs/security-test-results.md)
+<p align="center">
+  <a href="https://trusted-circle.vanawesome.chatgpt.site/member"><strong>Member app</strong></a> &nbsp;·&nbsp;
+  <a href="https://trusted-circle.vanawesome.chatgpt.site/admin"><strong>Admin dashboard</strong></a>
+</p>
 
 Trusted is a relationship app for Amsterdam and Utrecht. Friends introduce someone they think you should meet. You decide whether to reciprocate. A conversation opens only after both people express interest.
 
+If the member app asks you to sign in, select **Open private preview** and use your ChatGPT account. The dashboard requires the site administrator’s account. Invited friends can [open Trusted Circle](https://trusted-circle.vanawesome.chatgpt.site/circle) and sign in by email.
+
 ## What the preview includes
 
-- A public waitlist, application flow, and invitations to join a trusted circle.
+- A [public waitlist](https://trusted-circle.vanawesome.chatgpt.site/), application flow, and invitations to join a trusted circle.
 - Separate views for a member and the friends who suggest introductions. Circle members can review profiles without seeing the member’s conversations.
 - Profile galleries, preferences, mutual introductions, chats, temporary stories, Focus Mode, and controls for reporting or ending a match.
-- An example match walkthrough and an administrator dashboard.
+- An example match walkthrough and [administrator controls](https://trusted-circle.vanawesome.chatgpt.site/admin/settings).
 
 The preview uses fictional profiles and simulated reciprocal interest. Premium controls demonstrate the experience without charging anyone. The repository contains application code, assets, and database migrations. Live accounts, waitlist entries, messages, uploaded media, and service credentials stay outside Git.
 
@@ -62,6 +72,6 @@ Changes to this repository do not deploy the hosted site. A separate deployment 
 | [worker/](worker/) and [vite.config.ts](vite.config.ts) | Cloudflare Worker entry point and Vinext build configuration |
 | [tests/](tests/) | Local fixtures, integration tests, and rendering checks |
 
-All 59 automated tests and the TypeScript checks passed on Node 24.22.3 for this export. The suite uses a simulated email provider and does not verify delivery to a live inbox.
+All 59 automated tests and the TypeScript checks passed on Node 24.22.3 for this export. The suite uses a simulated email provider. See [test coverage](docs/security-test-results.md) for what it checks and which steps still need a live inbox.
 
 The [development notes](docs/app-request-september-8.md) and [gallery checks](docs/navigation-gallery-qa.md) describe earlier revisions. Refer to the current source and test suite for present behavior.
