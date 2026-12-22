@@ -12,6 +12,25 @@ Use a separate Supabase project for each environment. Member and admin authentic
 
 Sessions last up to one hour, bounded by Supabase access-token validity. Every profile request rechecks the Supabase identity and D1 membership. Registered memberships remain valid after the original invitation code expires, while unregistered invitations expire normally. Workspace resets revoke access because the underlying invitation no longer exists. Circle responses remain an explicit allowlist and never include messages, matches, member decisions, stories, applications, or invite codes.
 
+## Who has an account stays private
+
+Anyone who asks for a sign-in code without an invitation gets the same answer at the same speed: "If this email is registered, a code is on its way." Whether the address has an account, and whether an email went out, only shows in that inbox. When an email could not be sent, the Worker logs the reason without the address. Someone with a valid invitation does see why.
+
+Attempts are limited in [lib/sign-in-limits.ts](../lib/sign-in-limits.ts):
+
+| Attempt | Per network | Per email address |
+| --- | --- | --- |
+| Requesting a code | 20 in 15 minutes | 1 in 70 seconds, and 5 in 15 minutes |
+| Entering a wrong code | 10 in an hour | 25 in an hour |
+
+- A network over its limit is told how long to wait. An address over its limit gets the usual answer, because a different one would show that others tried it.
+- One network can't use up the wrong codes of an address, so it can't lock someone else out. Several networks together can, for an hour at most.
+- The counts are in the D1 table `sign_in_attempts` (migration 0006), under a hash instead of the address or the network. They expire within an hour and are removed at the next attempt.
+- The network comes from Cloudflare's `cf-connecting-ip` header. If the host doesn't pass that on, only the limits per address work, and the Worker logs that once.
+- Keep codes valid for at least 15 minutes in Supabase (the default is an hour). Then the newest code still works while an address has to wait for another.
+- Keep the minimum interval between two emails to one address in Supabase at 60 seconds (the default) or less. Supabase applies it only to addresses with an account, so the limit of 70 seconds has to come first.
+- Use the Supabase key only in the Worker. Calling Supabase from the browser skips these limits and shows who has an account.
+
 ## Configure email delivery
 
 Configure SMTP and the email template on the Supabase project you use for testing.
@@ -32,6 +51,6 @@ Enable email confirmation and signup. Test delivery and expiry using an authoriz
 
 Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Worker environment. The circle API uses the Supabase publishable key. Keep service-role credentials out of the application.
 
-After configuring email, verify with an authorized test inbox: invitation → code → email → email code → profiles → swipe → sign out → email login → same saved progress. Verify a different email cannot see that circle and that expired/unclaimed invitation codes fail. Repeat multi-circle selection and logout. These live email checks remain outstanding.
+After configuring email, verify with an authorized test inbox: invitation → code → email → email code → profiles → swipe → sign out → email login → same saved progress. Leave more than a minute between two codes for the same address: Supabase sends no second one within a minute, and the page doesn't say so. Verify a different email cannot see that circle and that expired/unclaimed invitation codes fail. Repeat multi-circle selection and logout. These live email checks remain outstanding.
 
 References: https://supabase.com/docs/guides/auth/auth-email-passwordless and https://supabase.com/docs/guides/auth/auth-smtp.

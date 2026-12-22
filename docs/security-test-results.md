@@ -4,6 +4,12 @@ This report documents an earlier revision. The current build and test commands a
 
 This is an engineering test report, not a security certification or approval to use real dating data. All new workflow tests use fictional `example.test` identities and a disposable local D1 database. No emails were sent and no live member, circle or waitlist records were created or changed.
 
+Changed since then, with tests for each:
+
+- Asking for a sign-in code gives the same answer for every address, before the email provider is asked.
+- Requesting and entering codes is limited per network and per address. See [circle email accounts](circle-email-setup.md).
+- The local servers only listen on your own computer, and packages with known holes were updated. `npm audit` still lists zod 3, which is fixed only in version 4, and satori, which this app doesn't load.
+
 ## Results
 
 - Complete suite: **46 passed, 0 failed**; includes 19 server workflow/security integration tests.
@@ -59,7 +65,7 @@ Two obsolete starter tests were corrected: the built Worker now runs in Cloudfla
 - Real Supabase OTP delivery, expiry, rate limits, templates and cross-device login still need a test inbox and configured email delivery. Provider behavior in the suite is simulated, not independently proven.
 - Recheck actual deployed platform authentication, HTTPS/cookie behavior, direct API access and private-route access with separate authorized test accounts. Local platform identities are simulated in handler tests.
 - Complete mobile/touch/keyboard testing of authenticated flows on real devices. Existing browser navigation checks do not cover every authenticated interaction.
-- Test abuse controls at the provider/platform boundary, including CAPTCHA or equivalent signup protection and public waitlist rate limits. Origin checks do not stop bots that can call HTTP directly.
+- Test abuse controls at the provider/platform boundary, including CAPTCHA or equivalent signup protection and public waitlist rate limits. Sign-in has limits of its own; the waitlist does not yet. Origin checks do not stop bots that can call HTTP directly.
 - Verify deletion/revocation, backup restoration and operational monitoring before collecting sensitive profiles or conversations.
 - This MVP still uses fictional candidates and example match replies. Genuine member-to-member matching and messaging are not validated by demo tests.
 

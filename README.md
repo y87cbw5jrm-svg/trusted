@@ -51,7 +51,7 @@ npx tsc --noEmit
 
 | Setting | Purpose |
 | --- | --- |
-| `DB` | Cloudflare D1 binding for workspaces, circle sessions and the waitlist |
+| `DB` | Cloudflare D1 binding for workspaces, circle sessions, sign-in limits and the waitlist |
 | `ADMIN_EMAILS` | Comma-separated allowlist for administrator routes |
 | `SUPABASE_URL` | Supabase project URL for circle sign-in |
 | `SUPABASE_PUBLISHABLE_KEY` | Publishable key for Supabase Auth |
@@ -60,7 +60,7 @@ Keep environment-specific values in the host’s runtime configuration. Member a
 
 The [binding configuration](.openai/hosting.json) supplies local binding names. To deploy a separate instance, use its own hosting project, database and authentication configuration. Apply the [schema migrations](drizzle/) to a fresh database in order. Entry 0005 retains its place in the sequence with a harmless query because the original action was specific to a test account.
 
-Changes to this repository do not deploy the hosted site. A separate deployment is required. Test email delivery with a dedicated inbox after configuring the [email provider](docs/circle-email-setup.md).
+Changes to this repository do not deploy the hosted site. A separate deployment is required, including new migrations: circle sign-in needs entry 0006. Test email delivery with a dedicated inbox after configuring the [email provider](docs/circle-email-setup.md).
 
 ## Source map
 
@@ -74,6 +74,6 @@ Changes to this repository do not deploy the hosted site. A separate deployment 
 | [worker/](worker/) and [vite.config.ts](vite.config.ts) | Cloudflare Worker entry point and Vinext build configuration |
 | [tests/](tests/) | Local fixtures, integration tests, and rendering checks |
 
-All 59 automated tests and the TypeScript checks passed on Node 24.22.3 for this export. The suite uses a simulated email provider. See [test coverage](docs/security-test-results.md) for what it checks and which steps still need a live inbox.
+All 73 automated tests and the TypeScript checks passed on Node 22.23.5 for this version. The suite uses a simulated email provider. See [test coverage](docs/security-test-results.md) for what it checks and which steps still need a live inbox.
 
 The [development notes](docs/app-request-september-8.md) and [gallery checks](docs/navigation-gallery-qa.md) describe earlier revisions. Refer to the current source and test suite for present behavior.

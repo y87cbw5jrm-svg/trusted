@@ -43,6 +43,13 @@
       "when": 1788935238650,
       "tag": "0005_reset_owner_test_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797953794911,
+      "tag": "0006_sign_in_attempts",
+      "breakpoints": true
     }
   ]
 }

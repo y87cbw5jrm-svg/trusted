@@ -13,7 +13,7 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "bash scripts/sites-env.sh -- drizzle-kit generate",
-    "test:security": "node --experimental-strip-types --test tests/domain.test.mjs tests/circle-privacy.test.mjs tests/admin-access.test.mjs tests/security-integration.test.mjs tests/request-body.test.mjs"
+    "test:security": "node --experimental-strip-types --test tests/domain.test.mjs tests/circle-privacy.test.mjs tests/admin-access.test.mjs tests/security-integration.test.mjs tests/request-body.test.mjs tests/visitor-network.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

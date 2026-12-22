@@ -113,7 +113,8 @@ test('missing origins and explicit cross-site fetches are rejected',async()=>{
 test('expired enrollment proof cannot register a new circle account',async()=>{
  const {invite}=await invitation();const c=client();await c.call('circle',{type:'verify',id:invite.id,code:invite.code});
  await rt.db.prepare('UPDATE circle_enrollments SET expires=1').run();
- assert.equal((await c.call('auth',{type:'send',email:'new@example.test'})).status,400);
+ assert.deepEqual((await c.call('auth',{type:'send',email:'new@example.test'})).data,{sent:true});
+ assert.deepEqual(rt.provider.sent,[]);assert.equal(rt.provider.users.size,0);
  assert.equal((await c.call('circle')).status,401);
 });
 test('concurrent email claims cannot bind one invitation to two accounts',async()=>{
@@ -238,4 +239,80 @@ test('expired unused invitations disappear and release a slot without revoking a
  assert.equal((await circle.call('circle')).status,200);
  const fresh=await member.call('workspace',{type:'invite',name:'New friend',relation:'Friend'});assert.equal(fresh.status,200);assert.equal(fresh.data.invites.length,2);
  const persisted=await rt.db.prepare('SELECT data FROM workspaces WHERE owner=?').bind('member-a@example.test').first();assert.equal(JSON.parse(persisted.data).invites.length,2);
+});
+function from(network){const c=client();c.network=network;return c}
+async function registered(email='friend@example.test'){const {invite}=await invitation();await enroll(client(),invite,email);rt.provider.sent=[];rt.provider.verified=[]}
+const answer=({status,data,headers})=>({status,data,headers:[...headers]});
+const later=seconds=>rt.db.prepare('UPDATE sign_in_attempts SET expires=expires-?').bind(seconds*1000).run();
+test('asking for a sign-in code gets the same answer for every address, whatever happens to the email',async()=>{
+ await registered();const ask=email=>client().call('auth',{type:'send',email});const errors=[];const original=console.error;console.error=(...x)=>errors.push(x.join(' '));
+ try{
+  const known=answer(await ask('friend@example.test'));assert.deepEqual(known.data,{sent:true});assert.equal(known.status,200);
+  assert.deepEqual(answer(await ask('stranger@example.test')),known);
+  for(const failure of [{status:429,code:'over_email_send_rate_limit'},{status:400,code:'email_address_not_authorized'},{status:500,code:'unexpected_failure'}]){await later(70);rt.provider.failure=failure;assert.deepEqual(answer(await ask('friend@example.test')),known)}
+ }finally{console.error=original}
+ assert.deepEqual(rt.provider.sent,['friend@example.test']);assert(!rt.provider.users.has('stranger@example.test'));
+ assert.equal(errors.length,3);assert(errors.every(line=>!line.includes('@')));
+});
+test('an invited friend is told why a code could not be sent',async()=>{
+ const {invite}=await invitation();const c=client();await c.call('circle',{type:'verify',id:invite.id,code:invite.code});
+ for(const [failure,status] of [[{status:429,code:'over_email_send_rate_limit'},429],[{status:400,code:'email_address_not_authorized'},503],[{status:500,code:'unexpected_failure'},400]]){await later(70);rt.provider.failure=failure;assert.equal((await c.call('auth',{type:'send',email:'friend@example.test'})).status,status)}
+});
+test('a second request does not show an invited visitor which addresses have an account',async()=>{
+ await registered();rt.provider.interval=60000;const seen=[];
+ for(const [email,member] of [['friend@example.test','member-b@example.test'],['stranger@example.test','member-c@example.test']]){
+  const {invite}=await invitation(member);const c=client();await c.call('circle',{type:'verify',id:invite.id,code:invite.code});
+  await client().call('auth',{type:'send',email});const {status,data}=await c.call('auth',{type:'send',email});seen.push({status,data});
+ }
+ assert.deepEqual(seen[0],{status:429,data:{error:'You can request another code for this address in 70 seconds.'}});assert.deepEqual(seen[1],seen[0]);
+});
+test('the answer to a sign-in request does not wait for the email provider',{timeout:10000},async()=>{
+ await registered();let open;rt.provider.gate=new Promise(resolve=>{open=resolve});
+ for(const email of ['friend@example.test','stranger@example.test'])assert.deepEqual((await client().call('auth',{type:'send',email},{background:true})).data,{sent:true});
+ assert.deepEqual(rt.provider.sent,[]);open();await rt.routes.settled();assert.deepEqual(rt.provider.sent,['friend@example.test']);
+});
+test('a wrong code gets the same answer with and without an account',async()=>{
+ await registered();await client().call('auth',{type:'send',email:'friend@example.test'});
+ const tryCode=email=>client().call('auth',{type:'confirm',email,token:'000000'});const known=answer(await tryCode('friend@example.test'));
+ assert.equal(known.status,400);assert.deepEqual(answer(await tryCode('stranger@example.test')),known);
+});
+test('one network can request twenty codes in fifteen minutes; other networks are not affected',async()=>{
+ const results=await Promise.all(Array.from({length:21},(_,i)=>from('203.0.113.7').call('auth',{type:'send',email:`person-${i}@example.test`})));
+ assert.equal(results.filter(r=>r.status===200).length,20);const refused=results.find(r=>r.status===429);
+ assert.match(refused.data.error,/from your network\. Try again in 15 minutes\./);assert(Number(refused.headers.get('retry-after'))>890&&Number(refused.headers.get('retry-after'))<=900);
+ assert.equal((await from('203.0.113.8').call('auth',{type:'send',email:'person-1@example.test'})).status,200);
+});
+test('an address gets one code in 70 seconds and five in fifteen minutes; more requests look the same, and an invited friend is told',async()=>{
+ await registered();const ask=network=>from(network).call('auth',{type:'send',email:'friend@example.test'});const first=answer(await ask('203.0.113.1'));
+ for(let i=2;i<=8;i++)assert.deepEqual(answer(await ask('203.0.113.'+i)),first);assert.equal(rt.provider.sent.length,1);
+ for(let i=2;i<=8;i++){await later(70);assert.deepEqual(answer(await ask('203.0.113.'+i)),first)}assert.equal(rt.provider.sent.length,5);await later(70);
+ const {invite}=await invitation('member-b@example.test');const invited=client();await invited.call('circle',{type:'verify',id:invite.id,code:invite.code});
+ const told=await invited.call('auth',{type:'send',email:'friend@example.test'});assert.equal(told.status,429);assert.match(told.data.error,/another code for this address in [5-7] minutes/);
+ // The newest code still works, and signing in lifts the limit.
+ assert.equal((await from('203.0.113.9').call('auth',{type:'confirm',email:'friend@example.test',token:rt.provider.code('friend@example.test')})).status,200);
+ await ask('203.0.113.1');assert.equal(rt.provider.sent.length,6);
+});
+test('ten wrong codes stop a network, but not the owner of the address on another network',async()=>{
+ await registered();await from('203.0.113.1').call('auth',{type:'send',email:'friend@example.test'});
+ const guess=()=>from('2001:db8:1:2:'+Math.random().toString(16).slice(2,6)+'::1').call('auth',{type:'confirm',email:'friend@example.test',token:'000000'});
+ const results=await Promise.all(Array.from({length:30},guess));assert.equal(results.filter(r=>r.status===400).length,10);assert.equal(results.filter(r=>r.status===429).length,20);
+ // The provider simulation blocks a code after five wrong tries; ask for a new one.
+ await later(70);await from('203.0.113.1').call('auth',{type:'send',email:'friend@example.test'});const right={type:'confirm',email:'friend@example.test',token:rt.provider.code('friend@example.test')};
+ assert.equal((await from('2001:db8:1:2::9').call('auth',right)).status,429);assert.equal((await from('203.0.113.1').call('auth',right)).status,200);
+});
+test('twenty-five wrong codes from several networks stop an address for an hour, with the answer of a wrong code',async()=>{
+ await registered();const attempt=(network,token)=>from(network).call('auth',{type:'confirm',email:'friend@example.test',token});const wrong=answer(await attempt('198.51.100.1','000000'));
+ for(let i=1;i<25;i++)await attempt('198.51.100.'+(1+i%5),'000000');assert.equal(rt.provider.verified.length,25);
+ await client().call('auth',{type:'send',email:'friend@example.test'});const code=rt.provider.code('friend@example.test');
+ assert.deepEqual(answer(await attempt('203.0.113.1',code)),wrong);assert.equal(rt.provider.verified.length,25);
+ await later(3600);assert.equal((await attempt('203.0.113.1',code)).status,200);
+});
+test('right codes do not use up the attempts of a network',async()=>{
+ await registered();const c=from('203.0.113.7');for(let i=0;i<12;i++)assert.equal((await login(c,'friend@example.test')).status,200);
+});
+test('attempts are kept without the address or the network, and expired ones are removed',async()=>{
+ await from('203.0.113.7').call('auth',{type:'send',email:'friend@example.test'});await from('203.0.113.7').call('auth',{type:'confirm',email:'friend@example.test',token:'000000'});
+ const rows=async()=>(await rt.db.prepare('SELECT * FROM sign_in_attempts').all()).results;const before=await rows();assert.equal(before.length,5);
+ assert(before.every(r=>/^[0-9a-f]{64}$/.test(r.key)&&r.count===1&&r.expires<=Date.now()+3600000));
+ await rt.db.prepare('UPDATE sign_in_attempts SET expires=1').run();await client().call('auth',{type:'send',email:'other@example.test'});assert.equal((await rows()).length,2);
 });
