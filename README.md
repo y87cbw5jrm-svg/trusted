@@ -34,7 +34,9 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. The landing page can be previewed without a user account. Protected routes depend on the host’s identity service, and writes require an initialized D1 database. The automated tests run with an isolated local database, fictional identities, and a simulated email provider.
+Open the local address printed by Vite. Only your own computer can open it, because the local server hands out source files and believes any identity header. If a preview has to open it from another computer, start it with `DEV_HOST=0.0.0.0 npm run dev`, on a network you trust.
+
+The landing page can be previewed without a user account. Protected routes depend on the host’s identity service, and writes require an initialized D1 database. The automated tests run with an isolated local database, fictional identities, and a simulated email provider.
 
 ## Test and build
 

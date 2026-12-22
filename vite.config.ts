@@ -11,6 +11,11 @@ const { d1, r2 } = hostingConfig;
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
+// Only this computer can open the local server: it hands out source files, and
+// it believes the identity headers that the host normally adds. Start it with
+// DEV_HOST=0.0.0.0 for a preview from another computer on a network you trust.
+const devHost = process.env.DEV_HOST;
+
 const localBindingConfig = {
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
@@ -45,8 +50,8 @@ export default defineConfig(async () => {
 
   return {
     server: {
-      host: "0.0.0.0",
-      allowedHosts: ["terminal.local"],
+      host: devHost || "127.0.0.1",
+      allowedHosts: devHost ? ["terminal.local"] : [],
       ...(isCodexSeatbeltSandbox
         ? { watch: { useFsEvents: false, usePolling: true } }
         : {}),
